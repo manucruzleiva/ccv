@@ -21,6 +21,9 @@ ccv/
 switch.exe
 switch/
 
+# --- Rust ---
+target/
+
 # --- Bundled binaries (heavy: distribuir aparte / via release) ---
 bin/
 
