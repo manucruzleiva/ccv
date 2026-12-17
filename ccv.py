@@ -64,7 +64,7 @@ APP_NAME = "Capture Card Viewer"
 APP_NAME_SHORT = "CCV"
 APP_ID = "ccv"   # exe name, config filename, AppUserModelID suffix
 APP_VERSION = "0.8.0"
-APP_AUMID = f"com.ccv.captureCardViewer"  # taskbar grouping en Windows
+APP_AUMID = "com.ccv.captureCardViewer"  # taskbar grouping en Windows
 APP_REPO_URL = "https://github.com/manucruzleiva/ccv"
 APP_CHANGELOG_URL = f"{APP_REPO_URL}/blob/main/CHANGELOG.md"
 APP_RELEASES_URL = f"{APP_REPO_URL}/releases/latest"
@@ -2056,7 +2056,7 @@ def settings_console(cfg: dict) -> dict:
         print(f"  [5] vids={cfg['video_dir']}")
         print(f"  [6] {cfg['video_codec']} preset={cfg['video_preset']} crf={cfg['video_crf']}")
         print(f"  [7] {cfg['audio_codec']}@{cfg['audio_bitrate']}  [8] container={cfg['container']}")
-        print(f"  [9] re-elegir dispositivos    [v] volver")
+        print("  [9] re-elegir dispositivos    [v] volver")
         ch = input("> ").strip().lower()
         if ch == "v": break
         elif ch == "1": cfg["resolution"] = input(f"[{cfg['resolution']}]: ").strip() or cfg["resolution"]
@@ -2255,9 +2255,7 @@ def run_gui(cfg: dict) -> None:
     FONT_HERO    = ("Segoe UI Variable", 11, "bold")
     FONT_SUB     = ("Segoe UI Variable", 9)
     FONT_PILL    = ("Segoe UI Variable", 9, "bold")
-    FONT_TINY    = ("Segoe UI Variable", 8)
     FONT_MONO    = ("Cascadia Mono", 9)
-    FONT_EMOJI   = ("Segoe UI Emoji", 16)
     FONT_PH_GLYPH = ("Segoe UI Symbol", 34)
     FONT_PH_TITLE = ("Segoe UI Variable Display", 15, "bold")
 
@@ -3308,7 +3306,6 @@ def run_gui(cfg: dict) -> None:
             # Posicion: centrado en la parte superior del video
             ov.update_idletasks()
             ow = max(220, ov.winfo_reqwidth())
-            oh = ov.winfo_reqheight()
             try:
                 hx = self.video_holder.winfo_rootx()
                 hy = self.video_holder.winfo_rooty()

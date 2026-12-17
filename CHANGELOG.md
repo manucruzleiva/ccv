@@ -4,6 +4,12 @@ All notable changes to **CCV — Capture Card Viewer** are documented here.
 
 The format is loosely based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Changed
+- The release workflow uses the Node 24 versions of the GitHub Actions it depends on (checkout v5, setup-python v6, upload-artifact v5, download-artifact v6), since GitHub has deprecated Node 20 runners for actions.
+- Removed a few unused variables and placeholder-less f-strings from `ccv.py`; no behavior change.
+
 ## [0.8.0] — 2026-10-21
 
 ### Added
