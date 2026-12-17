@@ -9,7 +9,7 @@ The format is loosely based on [Keep a Changelog](https://keepachangelog.com/en/
 CCV is now written in Rust. It looks and works the same, keeps your settings (`~/.ccv.json` or the portable `ccv.json`), and installed, portable and single-file copies update to it from the app as usual.
 
 ### Changed
-- Rewritten from Python/Tkinter to Rust with an egui window. The app itself shrinks from a bundled Python runtime to a single small `ccv.exe` next to ffmpeg, so it starts faster and uses less memory; the single-file `ccv.exe` unpacks its ffmpeg once to `%LOCALAPPDATA%\ccv` and opens instantly after that.
+- Rewritten from Python/Tkinter to Rust with an egui window. The app itself shrinks from a bundled Python runtime to a single small `ccv.exe` next to ffmpeg, so it starts faster and uses less memory; the single-file `ccv.exe` unpacks its ffmpeg once to `%LOCALAPPDATA%\ccv` and opens instantly after that. Its packed ffmpeg is compressed, so the download is smaller.
 - The volume slider now matches what you hear: the embedded preview plays at full level and the slider sets its Windows mixer level, instead of multiplying both and sounding quieter than the percentage shown.
 - Stopping a recording finalizes the file in the background, so the window never freezes while the clip is saved.
 - Logs and the rolling preview frame live in `%TEMP%\ccv` instead of the install folder.

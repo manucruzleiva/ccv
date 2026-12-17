@@ -47,20 +47,23 @@ pub fn bin_dir() -> Option<&'static Path> {
 mod bundled {
     use std::path::PathBuf;
 
+    // Deflated by build.rs.
     static FILES: [(&str, &[u8]); 2] = [
-        ("ffmpeg.exe", include_bytes!(concat!(env!("CARGO_MANIFEST_DIR"), "/bin/ffmpeg.exe"))),
-        ("ffplay.exe", include_bytes!(concat!(env!("CARGO_MANIFEST_DIR"), "/bin/ffplay.exe"))),
+        ("ffmpeg.exe", include_bytes!(concat!(env!("OUT_DIR"), "/ffmpeg.exe.deflate"))),
+        ("ffplay.exe", include_bytes!(concat!(env!("OUT_DIR"), "/ffplay.exe.deflate"))),
     ];
 
     pub fn unpack() -> Option<PathBuf> {
         let base = std::env::var_os("LOCALAPPDATA").map(PathBuf::from).unwrap_or_else(std::env::temp_dir).join(super::APP_ID);
         let dir = base.join(format!("ffmpeg-{}", super::APP_VERSION));
         std::fs::create_dir_all(&dir).ok()?;
-        for (name, bytes) in FILES {
+        for (name, packed) in FILES {
             let dst = dir.join(name);
-            if std::fs::metadata(&dst).is_ok_and(|m| m.len() == bytes.len() as u64) {
+            // A finished unpack is renamed into place, so existing means complete.
+            if dst.is_file() {
                 continue;
             }
+            let bytes = miniz_oxide::inflate::decompress_to_vec(packed).ok()?;
             let part = dir.join(format!("{name}.part"));
             std::fs::write(&part, bytes).ok()?;
             std::fs::rename(&part, &dst).ok()?;
@@ -75,6 +78,16 @@ mod bundled {
             }
         }
         Some(dir)
+    }
+
+    #[cfg(test)]
+    #[test]
+    fn unpacks_what_was_packed() {
+        let dir = unpack().unwrap();
+        for name in ["ffmpeg.exe", "ffplay.exe"] {
+            let want = std::fs::read(concat!(env!("CARGO_MANIFEST_DIR"), "/bin/").to_string() + name).unwrap();
+            assert_eq!(std::fs::read(dir.join(name)).unwrap(), want);
+        }
     }
 }
 

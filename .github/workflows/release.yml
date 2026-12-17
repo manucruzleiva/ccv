@@ -24,6 +24,10 @@ on:
         description: 'Tag main as v<APP_VERSION> and publish the release (off = build only)'
         type: boolean
         default: false
+      prerelease:
+        description: 'Publish as a pre-release (installed copies only update to the latest full release)'
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -220,11 +224,12 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TAG: ${{ needs.build.outputs.tag }}
+          PRERELEASE: ${{ inputs.prerelease && '--prerelease' || '' }}
         run: |
           # --target creates the tag on this commit when the run came from
           # workflow_dispatch; on a tag push the tag already exists there.
           gh release create "$TAG" dist/* \
             --target "$GITHUB_SHA" \
             --repo "${{ github.repository }}" \
-            --title "CCV $tag" \
-            --notes-file release-notes.md
+            --title "CCV $TAG" \
+            --notes-file release-notes.md $PRERELEASE

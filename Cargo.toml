@@ -9,6 +9,7 @@ publish = false
 [dependencies]
 chrono = { version = "0.4", default-features = false, features = ["clock"] }
 eframe = { version = "0.38", default-features = false, features = ["default_fonts", "glow", "x11", "wayland"] }
+miniz_oxide = { version = "0.8", optional = true }
 png = "0.17"
 raw-window-handle = "0.6"
 rfd = "0.18"
@@ -37,7 +38,15 @@ codegen-units = 1
 strip = true
 panic = "abort"
 
+# build.rs deflates ~300 MB of ffmpeg for the single-file exe; unoptimized
+# that takes minutes.
+[profile.release.build-override]
+opt-level = 3
+
 [features]
 # Packs bin/ffmpeg.exe and bin/ffplay.exe into the exe (the single-file
 # ccv.exe release asset); they're unpacked to %LOCALAPPDATA% on first run.
-bundled-ffmpeg = []
+bundled-ffmpeg = ["dep:miniz_oxide"]
+
+[build-dependencies]
+miniz_oxide = "0.8"
