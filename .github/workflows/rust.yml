@@ -49,7 +49,10 @@ jobs:
       - name: Smoke test
         shell: pwsh
         run: |
-          $v = (& target\release\ccv.exe --version).Trim()
+          # Release builds are GUI-subsystem exes: PowerShell doesn't wait for
+          # them on a plain call, so wait explicitly and read stdout from a file.
+          Start-Process target\release\ccv.exe -ArgumentList '--version' -Wait -NoNewWindow -RedirectStandardOutput version.txt
+          $v = (Get-Content version.txt -Raw).Trim()
           Write-Output "ccv --version: $v"
           if ($v -notmatch '^\d+\.\d+\.\d+$') { Write-Error "unexpected version '$v'"; exit 1 }
           Write-Output "size: $([math]::Round((Get-Item target\release\ccv.exe).Length / 1KB)) KB"
