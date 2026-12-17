@@ -10,6 +10,7 @@ use crate::ffmpeg::{self, Gpu};
 use crate::i18n::{help, t, tf};
 use crate::paths::{self, APP_NAME, APP_REPO_URL, APP_VERSION};
 use crate::pipeline::{Saved, Session};
+use crate::update::{self, Release};
 use crate::win::{self, Hwnd};
 use eframe::egui::{
     self, Align, Align2, Color32, ComboBox, CornerRadius, CursorIcon, FontFamily, FontId, Frame,
@@ -267,6 +268,18 @@ enum Msg {
     Gpu(Gpu),
     Shot(Result<Shot, String>),
     RecSaved(Result<Saved, String>),
+    UpdateChecked(Result<Release, String>, bool),
+    UpdateProgress(u64, u64),
+    UpdateDownloaded(Result<std::path::PathBuf, String>),
+}
+
+enum Upd {
+    Idle,
+    Checking,
+    UpToDate,
+    Available(Release),
+    Downloading(Release, u64, u64),
+    Failed,
 }
 
 #[derive(Clone, Copy, PartialEq)]
@@ -319,6 +332,8 @@ pub struct App {
     focus_mode: bool,
     fullscreen: bool,
     save_at: Option<Instant>,
+    upd: Upd,
+    update_due: Option<Instant>,
 }
 
 impl App {
@@ -356,6 +371,8 @@ impl App {
             focus_mode: false,
             fullscreen: false,
             save_at: None,
+            upd: Upd::Idle,
+            update_due: None,
             ctx,
             cfg,
         };
@@ -375,7 +392,72 @@ impl App {
             app.ctx.send_viewport_cmd(ViewportCommand::WindowLevel(egui::WindowLevel::AlwaysOnTop));
         }
         app.refresh_diagnostics();
+        // Deferred so it doesn't compete with the first paint and device scan.
+        let since = now_epoch() - app.cfg.update_last_check;
+        if app.cfg.update_check && since >= update::CHECK_INTERVAL_S {
+            app.update_due = Some(Instant::now() + Duration::from_secs(4));
+        }
         app
+    }
+
+    fn check_updates(&mut self, manual: bool) {
+        self.upd = Upd::Checking;
+        if !manual {
+            self.cfg.update_last_check = now_epoch();
+            self.changed();
+        }
+        self.spawn(move || Msg::UpdateChecked(update::check_latest(), manual));
+    }
+
+    fn on_update_click(&mut self) {
+        let rel = match &self.upd {
+            Upd::Checking | Upd::Downloading(..) => return,
+            Upd::Available(r) => r.clone(),
+            _ => return self.check_updates(true),
+        };
+        if update::asset_for(paths::install_mode()).is_none() {
+            Self::open_url(&rel.url);
+            return;
+        }
+        if self.is_recording() || self.rec_stopping {
+            self.toast(self.tr("upd.busy_rec"), ToastKind::Warning, 3000);
+            return;
+        }
+        let ok = rfd::MessageDialog::new()
+            .set_title(self.tr("upd.confirm_title"))
+            .set_description(self.trf("upd.confirm", &[("ver", &rel.version)]))
+            .set_buttons(rfd::MessageButtons::YesNo)
+            .show();
+        if ok != rfd::MessageDialogResult::Yes {
+            return;
+        }
+        self.upd = Upd::Downloading(rel.clone(), 0, 0);
+        let (tx, ctx) = (self.tx.clone(), self.ctx.clone());
+        std::thread::spawn(move || {
+            let res = update::download(&rel, |done, total| {
+                let _ = tx.send(Msg::UpdateProgress(done, total));
+                ctx.request_repaint();
+            });
+            let _ = tx.send(Msg::UpdateDownloaded(res));
+            ctx.request_repaint();
+        });
+    }
+
+    fn update_label(&self) -> String {
+        match &self.upd {
+            Upd::Idle => self.tr("upd.check").into(),
+            Upd::Checking => self.tr("upd.checking").into(),
+            Upd::UpToDate => self.trf("upd.uptodate", &[("ver", APP_VERSION)]),
+            Upd::Failed => self.tr("upd.failed").into(),
+            Upd::Available(r) if update::asset_for(paths::install_mode()).is_none() => {
+                self.trf("upd.source", &[("ver", &r.version)])
+            }
+            Upd::Available(r) => self.trf("upd.available", &[("ver", &r.version)]),
+            Upd::Downloading(r, done, total) => {
+                let pct = if *total > 0 { format!("{}%", done * 100 / total) } else { format!("{} MB", done >> 20) };
+                self.trf("upd.downloading", &[("ver", &r.version), ("pct", &pct)])
+            }
+        }
     }
 
     fn tr<'a>(&self, key: &'a str) -> &'a str {
@@ -588,6 +670,43 @@ impl App {
                 Msg::Shot(Err(e)) => {
                     self.status = e.clone();
                     self.toast(e, ToastKind::Error, 3000);
+                }
+                Msg::UpdateChecked(Ok(rel), manual) => {
+                    if update::is_newer(&rel.version, APP_VERSION) {
+                        self.toast(self.trf("upd.toast", &[("ver", &rel.version)]), ToastKind::Info, 6000);
+                        self.upd = Upd::Available(rel);
+                    } else {
+                        self.upd = Upd::UpToDate;
+                        if manual {
+                            self.toast(self.trf("upd.uptodate", &[("ver", APP_VERSION)]), ToastKind::Success, 2500);
+                        }
+                    }
+                }
+                Msg::UpdateChecked(Err(e), manual) => {
+                    self.upd = Upd::Failed;
+                    if manual {
+                        self.status = self.trf("upd.err", &[("msg", &e)]);
+                    }
+                }
+                Msg::UpdateProgress(done, total) => {
+                    if let Upd::Downloading(r, ..) = &self.upd {
+                        self.upd = Upd::Downloading(r.clone(), done, total);
+                    }
+                }
+                Msg::UpdateDownloaded(res) => {
+                    let Upd::Downloading(rel, ..) = std::mem::replace(&mut self.upd, Upd::Idle) else { continue };
+                    match res.and_then(|p| update::apply(&p)) {
+                        Ok(()) => {
+                            self.toast(self.trf("upd.restarting", &[("ver", &rel.version)]), ToastKind::Info, 5000);
+                            self.ctx.send_viewport_cmd(ViewportCommand::Close);
+                        }
+                        Err(e) => {
+                            let msg = self.trf("upd.err", &[("msg", &e)]);
+                            self.status = msg.clone();
+                            self.toast(msg, ToastKind::Error, 6000);
+                            self.upd = Upd::Available(rel);
+                        }
+                    }
                 }
                 Msg::RecSaved(r) => {
                     self.rec_stopping = false;
@@ -1299,6 +1418,16 @@ impl App {
                     Self::open_url(&format!("{APP_REPO_URL}/blob/main/CHANGELOG.md"));
                 }
             });
+            ui.horizontal(|ui| {
+                ui.label(RichText::new(app.tr("sys.updates")).color(p.sub).size(12.0));
+                if ui.link(app.update_label()).clicked() {
+                    app.on_update_click();
+                }
+            });
+            let label = app.tr("upd.auto").to_string();
+            if ui.checkbox(&mut app.cfg.update_check, label).on_hover_text(help(&app.cfg.language, "update_check").map_or(String::new(), |(t, b)| format!("{t}\n\n{b}"))).changed() {
+                app.changed();
+            }
             let label = if app.cfg.language == "en" { "Create desktop shortcut" } else { "Crear acceso directo" };
             if ui.link(label).clicked() {
                 app.status = match crate::shortcut::make_shortcut() {
@@ -1415,6 +1544,10 @@ impl App {
     }
 }
 
+fn now_epoch() -> f64 {
+    std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0.0, |d| d.as_secs_f64())
+}
+
 /// Parses the "WxH+X+Y" geometry the Python build also used.
 pub fn parse_geometry(s: &str) -> Option<(Vec2, Pos2)> {
     let (size, pos) = s.split_once('+')?;
@@ -1437,11 +1570,18 @@ impl eframe::App for App {
         }
         self.drain_messages();
         self.poll_session();
+        if self.update_due.is_some_and(|t| Instant::now() >= t) {
+            self.update_due = None;
+            self.check_updates(false);
+        }
         if self.save_at.is_some_and(|t| Instant::now() >= t) {
             self.save_now();
         }
         if let Some(geo) = Self::window_geometry(ctx) {
             self.cfg.extra.insert("window_geometry".into(), geo.into());
+        }
+        if let Some(t) = self.update_due {
+            ctx.request_repaint_after(t.saturating_duration_since(Instant::now()));
         }
         if self.session.is_some() || self.toast.is_some() || self.rec_stopping {
             ctx.request_repaint_after(Duration::from_millis(250));

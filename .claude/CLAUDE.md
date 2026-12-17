@@ -16,11 +16,11 @@ Whenever you add a feature, fix a bug, change behavior, or refactor anything use
 
 ### 2. Bump the version on every release
 
-[ccv.py](../ccv.py) holds `APP_VERSION` near the top of the file. Bump it according to SemVer (see **SemVer** below). When you bump `APP_VERSION`, also add the matching `## [X.Y.Z] — YYYY-MM-DD` heading in `CHANGELOG.md` and the link reference at the bottom of that file.
+The `version` in [Cargo.toml](../Cargo.toml) is the app version (`APP_VERSION` in `src/paths.rs` reads it). Bump it according to SemVer (see **SemVer** below) and refresh `Cargo.lock` (`cargo build`). When you bump it, also add the matching `## [X.Y.Z] — YYYY-MM-DD` heading in `CHANGELOG.md` and the link reference at the bottom of that file.
 
 ### 3. Releases are built by CI, not by hand
 
-Pushing a tag matching `v*` triggers [`.github/workflows/release.yml`](../.github/workflows/release.yml), which builds `ccv.exe` on a Windows runner and publishes a GitHub Release with the `.exe` attached. Don't run `python ccv.py build` and `gh release create` manually unless CI is broken — divergence between hand-built and CI-built binaries is a maintenance trap.
+Pushing a tag matching `v*` triggers [`.github/workflows/release.yml`](../.github/workflows/release.yml), which builds `ccv.exe` on a Windows runner and publishes a GitHub Release with the `.exe` attached. Don't build release assets by hand and `gh release create` them unless CI is broken — divergence between hand-built and CI-built binaries is a maintenance trap.
 
 ### 4. The version label in the GUI links to the GitHub CHANGELOG
 
@@ -48,9 +48,9 @@ A commit message is the only piece of context that travels with the commit forev
 
 ## Don'ts (style)
 
-- Don't add `messagebox` popups for non-blocking info — prefer toasts or status bar.
-- Don't bake palette colors into `ttk.Label(... foreground=...)` literals; use a named style configured by `_init_styles()` so theme toggle works.
-- Don't bypass `_save_cfg()` debouncing — call it after any cfg mutation, never `save_config()` directly inside event handlers.
+- Don't add native message boxes for non-blocking info — prefer toasts or the status line. (Native dialogs are fine for confirmations: egui popups over the video would sit under ffplay's embedded window.)
+- Don't hard-code colors in widgets; take them from the `Pal` built by `palette()` in `gui.rs` so theme and accent changes apply everywhere.
+- After mutating `cfg` in the GUI call `App::changed()` (debounced save + diagnostics refresh); never call `Config::save()` from a widget handler.
 
 ### Keep the repo lean
 
@@ -58,14 +58,15 @@ Only files needed to run, build or release CCV belong in the repo (plus `README.
 
 ## Project context
 
-- **Rust port (in progress, decided 2026-12-17):** CCV is being rewritten in Rust in stages. `src/` + `Cargo.toml` hold the port (stage 1: core + CLI, stage 2: egui window with embedded ffplay in `gui.rs`; next: OTA updater, packaging and v1.0.0). Visual checks of the egui window work in the Linux container under `xvfb-run` once `libxkbcommon-x11-0` and mesa are installed; embedding, Segoe fonts and audio sessions need Windows. The **Rust** workflow builds/tests it on Windows. Until the packaging stage lands, releases still ship the Python build, so keep `ccv.py` working. The port must keep the same config keys, the same release asset names and the installer AppId so the Python updater can move users onto it.
-- **Layout:** `ccv.py` is the whole Python app (single file by design). `assets/` holds the icons (`icon.png` is the RGBA source; `icon.ico`, `logo-28.png`, `logo-96.png` are derived from it with Pillow). `installer/ccv.iss` is the Inno Setup script. `bin/` (gitignored) holds `ffmpeg.exe` / `ffplay.exe` / `ffprobe.exe`.
-- **Stack:** Python 3.11+ (CI uses 3.13), Tkinter, ffmpeg via DirectShow, pywin32 (embedding ffplay's HWND, clipboard, shortcuts), pycaw (live volume), PyInstaller.
-- **Pipeline:** one master ffmpeg captures the card and writes matroska to stdout; `_StreamTee` copies it to ffplay (preview, embedded with `SetParent`) and, when recording, to a second ffmpeg that encodes. Recording never restarts the preview.
-- **Run from source:** `pip install -r requirements.txt`, put the ffmpeg binaries in `bin/` or on `PATH`, then `python ccv.py`. Subcommands: `preview`, `screenshot`, `record`, `devices`, `shortcut`, `build [--onedir]`, `--version`.
+- **Language:** CCV was a single-file Python/Tk app until v0.8.x; Manu decided on 2026-12-17 to rewrite it in Rust, shipped as v1.0.0. The Python version lives only in git history.
+- **Layout:** `src/` is the app: `main.rs` (CLI + entry), `gui.rs` (egui window), `pipeline.rs` (ffmpeg/ffplay/recorder + stream tee), `capture.rs` (screenshots, clipboard), `diagnostics.rs`, `config.rs`, `ffmpeg.rs` (tool lookup + output parsing), `update.rs` (OTA), `audio.rs` (Windows audio session volume), `win.rs` (HWND embedding), `i18n.rs` (es/en strings), `paths.rs`. `assets/` holds the icons (`icon.png` is the RGBA source; `icon.ico`, `logo-28.png`, `logo-96.png` are derived from it). `installer/ccv.iss` is the Inno Setup script. `bin/` (gitignored) holds `ffmpeg.exe` / `ffplay.exe`.
+- **Stack:** Rust (stable), eframe/egui (glow), ffmpeg via DirectShow, `windows`/`windows-sys` for Win32 + Core Audio, `rfd` for folder pickers and confirm dialogs. HTTP for updates goes through Windows' `curl.exe` so the exe carries no TLS stack.
+- **Pipeline:** one master ffmpeg captures the card and writes matroska to stdout; `pipeline::Tee` copies it to ffplay (preview, embedded with `SetParent`) and, when recording, to a second ffmpeg that encodes. Recording never restarts the preview.
+- **Run from source:** put the ffmpeg binaries in `bin/` or on `PATH`, then `cargo run` (window) or `cargo run -- <command>`. Commands: `console`, `preview`, `screenshot`, `record`, `setup`, `settings`, `devices`, `diagnose`, `shortcut`, `--version`. `cargo test` runs the unit tests; CI runs `cargo clippy -- -D warnings`.
+- **Checking the window from Linux:** the egui window renders in the cloud container under `xvfb-run` once `libxkbcommon-x11-0` and mesa are installed; embedding, Segoe fonts and audio sessions need Windows.
 - **Config:** `~/.ccv.json`, or `ccv.json` next to the exe when a `ccv.portable` marker sits beside it (the portable zip ships one).
-- **Releasing:** bump `APP_VERSION`, add the CHANGELOG section + link, merge, then either push a `vX.Y.Z` tag or run the **Release** workflow on `main` with `publish: true` (workflow_dispatch; it creates the tag itself, which is the route to use from a cloud session that can't push tags). CI refuses a tag that doesn't match `APP_VERSION` (or one that already exists) and publishes `ccv-setup.exe`, `ccv-portable.zip`, `ccv.exe` and `SHA256SUMS.txt`.
-- **OTA invariants:** the in-app updater picks an asset by install mode (`detect_install_mode()`: `installed` → `ccv-setup.exe`, `portable_dir` → `ccv-portable.zip`, `portable_exe` → `ccv.exe`) and refuses any download not matching `SHA256SUMS.txt`. Never rename these assets, never drop the checksums, and never change the installer `AppId`, or every installed copy stops updating.
+- **Releasing:** bump the version in `Cargo.toml`, add the CHANGELOG section + link, merge, then either push a `vX.Y.Z` tag or run the **Release** workflow on `main` with `publish: true` (workflow_dispatch; it creates the tag itself, which is the route to use from a cloud session that can't push tags). CI refuses a tag that doesn't match that version (or one that already exists) and publishes `ccv-setup.exe`, `ccv-portable.zip`, `ccv.exe` and `SHA256SUMS.txt`.
+- **OTA invariants:** the in-app updater picks an asset by install mode (`paths::detect_install_mode()`: `Installed` (unins000.exe beside the exe) → `ccv-setup.exe`, `PortableDir` (bin/ beside the exe) → `ccv-portable.zip`, `PortableExe` → `ccv.exe`, which packs ffmpeg inside via the `bundled-ffmpeg` feature) and refuses any download not matching `SHA256SUMS.txt`. Never rename these assets, never drop the checksums, and never change the installer `AppId`, or every installed copy stops updating.
 
 ### SemVer
 

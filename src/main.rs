@@ -17,6 +17,7 @@ mod i18n;
 mod paths;
 mod pipeline;
 mod shortcut;
+mod update;
 mod win;
 
 use config::Config;

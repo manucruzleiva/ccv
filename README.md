@@ -23,7 +23,7 @@ Pick one. All of them bundle everything CCV needs (including ffmpeg); nothing el
 |---|---|
 | **[⬇ Installer — `ccv-setup.exe`](https://github.com/manucruzleiva/ccv/releases/latest/download/ccv-setup.exe)** | Recommended. Installs for your user only (no admin rights), adds a Start-menu entry and an uninstaller. Fastest startup. |
 | **[⬇ Portable — `ccv-portable.zip`](https://github.com/manucruzleiva/ccv/releases/latest/download/ccv-portable.zip)** | Unzip anywhere (a USB stick, a synced folder) and run `ccv.exe`. Settings are saved in that folder, not on the PC. |
-| **[⬇ Single file — `ccv.exe`](https://github.com/manucruzleiva/ccv/releases/latest/download/ccv.exe)** | One ~135 MB file, double-click to run. Takes a second or two longer to open. |
+| **[⬇ Single file — `ccv.exe`](https://github.com/manucruzleiva/ccv/releases/latest/download/ccv.exe)** | One file, double-click to run. The first launch unpacks ffmpeg once; after that it opens as fast as the others. |
 
 Requires Windows 10 or 11 (64-bit). Checksums for every file are in `SHA256SUMS.txt` on the [release page](https://github.com/manucruzleiva/ccv/releases/latest).
 
@@ -42,7 +42,7 @@ Requires Windows 10 or 11 (64-bit). Checksums for every file are in `SHA256SUMS.
 - **Dark or light** — dark by default; flip it from the sun/moon button in the sidebar toolbar, switches instantly.
 - **Simple by default** — the sidebar shows only device, quality and volume; codecs, folders, accent color, diagnostics and updates sit under **Advanced settings**.
 - **English / Español** — pick your language, also live.
-- **Remembers everything** — your panel layout, window size, and settings survive across sessions.
+- **Remembers everything** — collapsed panels, window size and settings survive across sessions.
 
 ## Shortcuts
 
@@ -52,7 +52,7 @@ Requires Windows 10 or 11 (64-bit). Checksums for every file are in `SHA256SUMS.
 |---------------|------------------------------------------------------|
 | `PrintScreen` | Take a screenshot                                    |
 | `F11`         | Toggle fullscreen                                    |
-| `F12`         | Hide window to tray                                  |
+| `F12`         | Minimize the window                                  |
 | `Esc`         | Exit focus mode (and exit fullscreen if active)      |
 
 **Mouse — over the video**

@@ -36,12 +36,55 @@ pub fn bin_dir() -> Option<&'static Path> {
         if let Ok(cwd) = std::env::current_dir() {
             cands.push(cwd.join("bin"));
         }
-        cands.into_iter().find(|p| p.is_dir())
+        cands.into_iter().find(|p| p.is_dir()).or_else(bundled::unpack)
     })
     .as_deref()
 }
 
-#[allow(dead_code)] // read by the updater (next stage of the port)
+/// The single-file build carries ffmpeg/ffplay inside the exe and unpacks
+/// them once per version under %LOCALAPPDATA%\ccv.
+#[cfg(feature = "bundled-ffmpeg")]
+mod bundled {
+    use std::path::PathBuf;
+
+    static FILES: [(&str, &[u8]); 2] = [
+        ("ffmpeg.exe", include_bytes!(concat!(env!("CARGO_MANIFEST_DIR"), "/bin/ffmpeg.exe"))),
+        ("ffplay.exe", include_bytes!(concat!(env!("CARGO_MANIFEST_DIR"), "/bin/ffplay.exe"))),
+    ];
+
+    pub fn unpack() -> Option<PathBuf> {
+        let base = std::env::var_os("LOCALAPPDATA").map(PathBuf::from).unwrap_or_else(std::env::temp_dir).join(super::APP_ID);
+        let dir = base.join(format!("ffmpeg-{}", super::APP_VERSION));
+        std::fs::create_dir_all(&dir).ok()?;
+        for (name, bytes) in FILES {
+            let dst = dir.join(name);
+            if std::fs::metadata(&dst).is_ok_and(|m| m.len() == bytes.len() as u64) {
+                continue;
+            }
+            let part = dir.join(format!("{name}.part"));
+            std::fs::write(&part, bytes).ok()?;
+            std::fs::rename(&part, &dst).ok()?;
+        }
+        // Old versions' copies are dead weight (~100 MB each).
+        if let Ok(entries) = std::fs::read_dir(&base) {
+            for e in entries.flatten() {
+                let n = e.file_name().to_string_lossy().into_owned();
+                if n.starts_with("ffmpeg-") && e.path() != dir {
+                    let _ = std::fs::remove_dir_all(e.path());
+                }
+            }
+        }
+        Some(dir)
+    }
+}
+
+#[cfg(not(feature = "bundled-ffmpeg"))]
+mod bundled {
+    pub fn unpack() -> Option<std::path::PathBuf> {
+        None
+    }
+}
+
 /// How this copy was distributed; decides which release asset the updater
 /// downloads. Same names as the Python build so old configs and the release
 /// workflow keep meaning the same thing.
@@ -57,7 +100,6 @@ pub enum InstallMode {
     PortableExe,
 }
 
-#[allow(dead_code)]
 pub fn detect_install_mode(dir: &Path, debug_build: bool) -> InstallMode {
     if debug_build {
         InstallMode::Source
@@ -70,7 +112,6 @@ pub fn detect_install_mode(dir: &Path, debug_build: bool) -> InstallMode {
     }
 }
 
-#[allow(dead_code)]
 pub fn install_mode() -> InstallMode {
     detect_install_mode(app_dir(), cfg!(debug_assertions))
 }

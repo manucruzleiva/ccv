@@ -4,15 +4,22 @@ All notable changes to **CCV — Capture Card Viewer** are documented here.
 
 The format is loosely based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [1.0.0] — 2026-12-17
 
-### Added
-- First stage of the Rust port of CCV (`src/`, built by the new **Rust** workflow): config, device discovery, the ffmpeg capture pipeline with recording that never restarts the preview, screenshots (file and clipboard), diagnostics and the command-line mode. It reads and writes the same `~/.ccv.json` as the Python app and doesn't ship in releases yet; the updater and packaging come next.
-- Second stage of the Rust port: the window. Same layout as the Python app (action card with status pill, basics, advanced settings with diagnostics and one-click fixes, accent colors, light/dark theme, Spanish/English), ffplay embedded in the video area, live volume and mute through the Windows audio session, focus mode, fullscreen and the same keyboard and mouse shortcuts. Running `ccv` with no command opens it; the command-line mode stays available.
+CCV is now written in Rust. It looks and works the same, keeps your settings (`~/.ccv.json` or the portable `ccv.json`), and installed, portable and single-file copies update to it from the app as usual.
 
 ### Changed
-- The release workflow uses the Node 24 versions of the GitHub Actions it depends on (checkout v5, setup-python v6, upload-artifact v5, download-artifact v6), since GitHub has deprecated Node 20 runners for actions.
-- Removed a few unused variables and placeholder-less f-strings from `ccv.py`; no behavior change.
+- Rewritten from Python/Tkinter to Rust with an egui window. The app itself shrinks from a bundled Python runtime to a single small `ccv.exe` next to ffmpeg, so it starts faster and uses less memory; the single-file `ccv.exe` unpacks its ffmpeg once to `%LOCALAPPDATA%\ccv` and opens instantly after that.
+- The volume slider now matches what you hear: the embedded preview plays at full level and the slider sets its Windows mixer level, instead of multiplying both and sounding quieter than the percentage shown.
+- Stopping a recording finalizes the file in the background, so the window never freezes while the clip is saved.
+- Logs and the rolling preview frame live in `%TEMP%\ccv` instead of the install folder.
+- GPU detection uses `Get-CimInstance` because `wmic` is missing from current Windows 11 installs, so NVENC advice works there again.
+- Command line: running `ccv` with no command opens the window; `console`, `preview`, `screenshot`, `record`, `setup`, `settings`, `devices`, `diagnose`, `shortcut` and `--version` print to the terminal they were started from. `install` and `build` are gone (there is no Python to set up any more).
+- Release workflow: builds with cargo instead of PyInstaller, and uses the Node 24 versions of the GitHub Actions it depends on.
+
+### Removed
+- Reordering sidebar sections with the ↑/↓ arrows. Sections still collapse and remember it.
+- The Python sources (`ccv.py`, `requirements.txt`).
 
 ## [0.8.0] — 2026-10-21
 
@@ -168,6 +175,7 @@ The format is loosely based on [Keep a Changelog](https://keepachangelog.com/en/
 - ffmpeg auto-installer and Desktop shortcut.
 - CLI subcommands: `preview`, `screenshot`, `record`, `install`, `build`, `devices`.
 
+[1.0.0]: https://github.com/manucruzleiva/ccv/releases/tag/v1.0.0
 [0.8.0]: https://github.com/manucruzleiva/ccv/releases/tag/v0.8.0
 [0.7.1]: https://github.com/manucruzleiva/ccv/releases/tag/v0.7.1
 [0.7.0]: https://github.com/manucruzleiva/ccv/releases/tag/v0.7.0
