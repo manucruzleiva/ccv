@@ -3,17 +3,21 @@
 //! Plays a console through a USB capture card: ffmpeg captures over
 //! DirectShow, ffplay shows it, and a second ffmpeg encodes recordings.
 
-// Session state, install mode and fixes are consumed by the GUI and the
-// updater, which land in the next stages of the Rust port.
-#![allow(dead_code)]
+// Release builds are GUI apps (no console window); the CLI attaches to the
+// terminal it was started from.
+#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod audio;
 mod capture;
 mod config;
 mod diagnostics;
 mod ffmpeg;
+mod gui;
+mod i18n;
 mod paths;
 mod pipeline;
 mod shortcut;
+mod win;
 
 use config::Config;
 use paths::{APP_NAME, APP_VERSION};
@@ -22,7 +26,7 @@ use std::io::{BufRead, Write};
 const USAGE: &str = "\
 Uso: ccv [comando]
 
-Comandos:
+Sin comando abre la ventana. Comandos:
   console      Menu de consola
   preview      Vista previa con audio
   screenshot   Captura unica [--no-clipboard] [--no-file]
@@ -35,11 +39,21 @@ Comandos:
   --version    Mostrar la version";
 
 fn main() {
-    std::process::exit(run(std::env::args().skip(1).collect()));
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    if args.is_empty() || args[0] == "gui" {
+        paths::migrate_legacy_config();
+        if let Err(e) = gui::run(Config::load()) {
+            eprintln!("{e}");
+            std::process::exit(1);
+        }
+        return;
+    }
+    win::attach_parent_console();
+    std::process::exit(run(args));
 }
 
 fn run(args: Vec<String>) -> i32 {
-    let cmd = args.first().map(String::as_str).unwrap_or("console");
+    let cmd = args[0].as_str();
     let flags = &args[args.len().min(1)..];
     match cmd {
         "--version" | "-V" => {

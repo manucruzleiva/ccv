@@ -41,6 +41,7 @@ pub fn bin_dir() -> Option<&'static Path> {
     .as_deref()
 }
 
+#[allow(dead_code)] // read by the updater (next stage of the port)
 /// How this copy was distributed; decides which release asset the updater
 /// downloads. Same names as the Python build so old configs and the release
 /// workflow keep meaning the same thing.
@@ -56,6 +57,7 @@ pub enum InstallMode {
     PortableExe,
 }
 
+#[allow(dead_code)]
 pub fn detect_install_mode(dir: &Path, debug_build: bool) -> InstallMode {
     if debug_build {
         InstallMode::Source
@@ -68,6 +70,7 @@ pub fn detect_install_mode(dir: &Path, debug_build: bool) -> InstallMode {
     }
 }
 
+#[allow(dead_code)]
 pub fn install_mode() -> InstallMode {
     detect_install_mode(app_dir(), cfg!(debug_assertions))
 }

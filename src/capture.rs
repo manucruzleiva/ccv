@@ -51,6 +51,7 @@ pub fn take_screenshot(cfg: &Config, to_clipboard: bool, to_file: bool, preview_
     Ok(Shot { file: Some(out), clipboard })
 }
 
+#[cfg_attr(not(windows), allow(dead_code))]
 /// PNG -> CF_DIB payload: BITMAPINFOHEADER + bottom-up 24-bit BGR rows,
 /// each padded to 4 bytes.
 pub fn png_to_dib(png_bytes: &[u8]) -> Result<Vec<u8>, String> {

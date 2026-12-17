@@ -201,7 +201,9 @@ pub fn recorder_args(cfg: &Config, out: &Path) -> Vec<String> {
 }
 
 pub fn ffplay_args(cfg: &Config, title: &str, for_embed: bool) -> Vec<String> {
-    let vol = cfg.volume.clamp(0, 100).to_string();
+    // Embedded previews get their level from the Windows audio session (live
+    // slider, remembered by Windows per app), so ffplay itself stays at 100.
+    let vol = if for_embed { "100".to_string() } else { cfg.volume.clamp(0, 100).to_string() };
     let mut a: Vec<String> = ["-hide_banner", "-loglevel", "warning", "-fflags", "nobuffer",
         "-flags", "low_delay", "-sync", "ext", "-volume", &vol, "-window_title", title, "-framedrop"]
         .map(String::from)
@@ -251,6 +253,23 @@ pub struct Recording {
     pub out_file: PathBuf,
     pub started: Instant,
     log: PathBuf,
+}
+
+impl Recording {
+    /// Lets ffmpeg finalize the file (kill after 3 s).
+    pub fn finish(mut self) -> Result<Saved, String> {
+        if !wait_for(&mut self.child, Duration::from_secs(3)) {
+            let _ = self.child.kill();
+            let _ = self.child.wait();
+        }
+        match std::fs::metadata(&self.out_file) {
+            Ok(m) if m.len() > 0 => Ok(Saved {
+                path: self.out_file,
+                size_mb: m.len() as f64 / (1024.0 * 1024.0),
+            }),
+            _ => Err(crate::ffmpeg::extract_error(&read_log(&self.log))),
+        }
+    }
 }
 
 /// Outcome of stopping a recording.
@@ -335,22 +354,32 @@ impl Session {
         Ok(out_file)
     }
 
-    /// Closes the recorder's input right away and lets it finalize the file
-    /// (escalating to kill after 3 s). Err carries ffmpeg's complaint.
-    pub fn stop_recording(&mut self) -> Result<Option<Saved>, String> {
-        let Some(mut rec) = self.recording.take() else { return Ok(None) };
+    /// Detaches the recorder from the stream and closes its input right
+    /// away (queued chunks are dropped). Finish it with `Recording::finish`,
+    /// which may block for a few seconds, so the GUI runs it on a thread.
+    pub fn take_recording(&mut self) -> Option<Recording> {
+        let rec = self.recording.take()?;
         self.tee.remove("recorder", true);
-        if !wait_for(&mut rec.child, Duration::from_secs(3)) {
-            let _ = rec.child.kill();
-            let _ = rec.child.wait();
-        }
-        match std::fs::metadata(&rec.out_file) {
-            Ok(m) if m.len() > 0 => Ok(Some(Saved {
-                path: rec.out_file,
-                size_mb: m.len() as f64 / (1024.0 * 1024.0),
-            })),
-            _ => Err(crate::ffmpeg::extract_error(&read_log(&rec.log))),
-        }
+        Some(rec)
+    }
+
+    /// Stops the recording and waits for the file. Err carries ffmpeg's complaint.
+    pub fn stop_recording(&mut self) -> Result<Option<Saved>, String> {
+        self.take_recording().map(Recording::finish).transpose()
+    }
+
+    /// True once the recorder exited on its own (bad codec, disk full...).
+    pub fn recorder_died(&mut self) -> bool {
+        self.recording.as_mut().is_some_and(|r| !matches!(r.child.try_wait(), Ok(None)))
+    }
+
+    pub fn ffplay_pid(&self) -> Option<u32> {
+        self.ffplay.as_ref().map(Child::id)
+    }
+
+    /// True once the preview window process is gone.
+    pub fn ffplay_exited(&mut self) -> bool {
+        self.ffplay.as_mut().is_none_or(|f| !matches!(f.try_wait(), Ok(None)))
     }
 
     pub fn recording_elapsed(&self) -> Option<Duration> {
@@ -438,9 +467,11 @@ mod tests {
 
     #[test]
     fn args_match_python_build() {
-        let mut cfg = Config::default();
-        cfg.video_device = Some("Cam".into());
-        cfg.audio_device = Some("Mic".into());
+        let mut cfg = Config {
+            video_device: Some("Cam".into()),
+            audio_device: Some("Mic".into()),
+            ..Config::default()
+        };
         let m = master_args(&cfg, Path::new("f.png")).join(" ");
         assert!(m.contains("-video_size 1920x1080 -framerate 60 -audio_buffer_size 80 -i video=Cam:audio=Mic"));
         assert!(m.contains("-map 0:a:0 -c:v copy -c:a pcm_s16le"));

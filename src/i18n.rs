@@ -1,0 +1,137 @@
+//! UI strings (es, en). Generated from the Python app's tables; edit here now.
+
+/// Looks up `key` in `lang`, falling back to Spanish, then to the key.
+pub fn t<'a>(lang: &str, key: &'a str) -> &'a str {
+    let en = lang == "en";
+    let (es, en_s) = match key {
+        "tt.close" => ("Cerrar la aplicacion.", "Close the application."),
+        "tt.minimize" => ("Minimizar a la barra de tareas.\nAtajo: F12.", "Minimize to taskbar.\nShortcut: F12."),
+        "tt.maximize" => ("Maximizar / restaurar la ventana al tamano del area de trabajo.", "Maximize / restore window to work-area size."),
+        "tt.fullscreen" => ("Pantalla completa (cubre todo el escritorio).\nClick de nuevo para salir. Atajo: F11.", "Fullscreen (covers the whole desktop).\nClick again to exit. Shortcut: F11."),
+        "tt.theme" => ("Cambiar tema claro / oscuro.", "Toggle light / dark theme."),
+        "tt.lang" => ("Cambiar idioma. Click para alternar entre los disponibles.", "Change language. Click to cycle through available ones."),
+        "tt.side_toggle" => ("Cambiar el lado del sidepanel (izquierda / derecha).", "Switch sidepanel side (left / right)."),
+        "tt.mute" => ("Mute / unmute del audio de la vista previa.\nTambien: click rueda del mouse sobre el video.", "Mute / unmute the preview audio.\nAlso: middle-click on the video."),
+        "tt.popup" => ("Modo focus: oculta los menus, el video llena la ventana.\nDoble-click sobre el video o Esc para volver.", "Focus mode: hides menus, video fills the window.\nDouble-click on video or Esc to return."),
+        "tt.preview" => ("Iniciar / cerrar la vista previa con audio.\nMientras esta activa puedes capturar y grabar sin cerrarla.", "Start / close preview with audio.\nWhile active you can capture and record without closing it."),
+        "tt.screenshot" => ("Capturar el frame actual.\nToma del buffer del preview (instantaneo).\n\nAtajo: PrintScreen.\nCtrl+Click: abrir la carpeta de capturas.", "Capture the current frame.\nTaken from the preview buffer (instant).\n\nShortcut: PrintScreen.\nCtrl+Click: open captures folder."),
+        "tt.record" => ("Iniciar / detener grabacion de video + audio.\nLa preview no se interrumpe (el master ffmpeg sigue corriendo).\n\nCtrl+Click: abrir la carpeta de grabaciones.", "Start / stop video + audio recording.\nThe preview is never interrupted (master ffmpeg keeps running).\n\nCtrl+Click: open recordings folder."),
+        "sec.devices" => ("Dispositivos", "Devices"),
+        "sec.quality" => ("Calidad", "Quality"),
+        "sec.preview_audio" => ("Vista previa y audio", "Preview & audio"),
+        "sec.capture" => ("Captura de pantalla", "Screen capture"),
+        "sec.recording" => ("Grabacion", "Recording"),
+        "sec.folders" => ("Carpetas de salida", "Output folders"),
+        "sec.system" => ("Sistema", "System"),
+        "sys.state" => ("Estado:", "State:"),
+        "sys.diagnostics" => ("Diagnostico:", "Diagnostics:"),
+        "sys.version" => ("Version:", "Version:"),
+        "sys.history" => ("Ver historial de cambios", "View changelog"),
+        "sys.updates" => ("Actualizaciones:", "Updates:"),
+        "upd.check" => ("Buscar actualizaciones", "Check for updates"),
+        "upd.checking" => ("Buscando actualizaciones...", "Checking for updates..."),
+        "upd.uptodate" => ("Estas al dia (v{ver}) · buscar de nuevo", "Up to date (v{ver}) · check again"),
+        "upd.available" => ("⬆ Instalar v{ver}", "⬆ Install v{ver}"),
+        "upd.source" => ("⬆ v{ver} disponible · abrir descargas", "⬆ v{ver} available · open downloads"),
+        "upd.downloading" => ("Descargando v{ver}... {pct}", "Downloading v{ver}... {pct}"),
+        "upd.failed" => ("No se pudo buscar actualizaciones · reintentar", "Could not check for updates · retry"),
+        "upd.auto" => ("Buscar al iniciar", "Check on startup"),
+        "upd.toast" => ("⬆ CCV v{ver} disponible · panel Sistema", "⬆ CCV v{ver} available · System panel"),
+        "upd.busy_rec" => ("Deten la grabacion antes de actualizar", "Stop the recording before updating"),
+        "upd.confirm_title" => ("Actualizar CCV", "Update CCV"),
+        "upd.confirm" => ("Se descargara e instalara CCV v{ver}.\n\nLa aplicacion se cerrara y volvera a abrirse sola al terminar. ¿Continuar?", "CCV v{ver} will be downloaded and installed.\n\nThe app will close and reopen by itself when done. Continue?"),
+        "upd.err" => ("Actualizacion fallida: {msg}", "Update failed: {msg}"),
+        "upd.restarting" => ("Instalando v{ver}, CCV se reiniciara...", "Installing v{ver}, CCV will restart..."),
+        "lbl.video" => ("Video", "Video"),
+        "lbl.audio" => ("Audio", "Audio"),
+        "lbl.always_on_top" => ("Siempre encima", "Always on top"),
+        "lbl.volume" => ("Volumen", "Volume"),
+        "lbl.audio_buffer" => ("Buffer audio (ms)", "Audio buffer (ms)"),
+        "lbl.codec_video" => ("Codec video", "Video codec"),
+        "lbl.preset" => ("Preset", "Preset"),
+        "lbl.crf" => ("CRF (0-51)", "CRF (0-51)"),
+        "lbl.codec_audio" => ("Codec audio", "Audio codec"),
+        "lbl.bitrate" => ("Bitrate audio", "Audio bitrate"),
+        "lbl.container" => ("Contenedor", "Container"),
+        "lbl.folder" => ("Carpeta", "Folder"),
+        "lbl.shots_dir" => ("Capturas", "Screenshots"),
+        "lbl.videos_dir" => ("Videos", "Videos"),
+        "lbl.clipboard" => ("Copiar al portapapeles", "Copy to clipboard"),
+        "lbl.png" => ("Guardar archivo PNG", "Save PNG file"),
+        "lbl.fmt_active" => ("Activo: {res} @ {fps}fps", "Active: {res} @ {fps}fps"),
+        "lbl.fmt_hardware" => ("Hardware: {dev}", "Hardware: {dev}"),
+        "lbl.fmt_loading" => ("Consultando formatos...", "Querying formats..."),
+        "lbl.fmt_no_device" => ("(elige un dispositivo de video)", "(choose a video device)"),
+        "lbl.fmt_unsupported" => ("(no soportado)", "(unsupported)"),
+        "lbl.fmt_picker_tip" => ("Elige resolucion + FPS soportado por tu capturadora.\nLa lista se filtra al hardware detectado.", "Pick a resolution + FPS supported by your capture card.\nThe list is filtered to the detected hardware."),
+        "lbl.video_placeholder" => ("Conecta tu consola", "Connect your console"),
+        "lbl.video_hint" => ("Elige tu capturadora en el panel lateral y pulsa Iniciar vista previa.", "Pick your capture card in the side panel and press Start preview."),
+        "lbl.tips" => ("PrintScreen  captura\nF11  pantalla completa\nDoble click en el video  modo focus\nRueda del mouse  volumen  ·  Click rueda  silenciar", "PrintScreen  screenshot\nF11  fullscreen\nDouble-click the video  focus mode\nMouse wheel  volume  ·  Middle-click  mute"),
+        "lbl.no_device" => ("Ningun dispositivo de video elegido", "No video device selected"),
+        "btn.preview_start" => ("Iniciar vista previa", "Start preview"),
+        "btn.preview_stop" => ("Detener vista previa", "Stop preview"),
+        "btn.screenshot" => ("Captura", "Screenshot"),
+        "btn.record" => ("Grabar", "Record"),
+        "btn.record_stop" => ("Detener", "Stop"),
+        "pill.idle" => ("Inactivo", "Idle"),
+        "pill.starting" => ("Conectando...", "Connecting..."),
+        "pill.live" => ("En vivo", "Live"),
+        "pill.rec" => ("REC {time}", "REC {time}"),
+        "btn.advanced" => ("Ajustes avanzados", "Advanced settings"),
+        "sec.appearance" => ("Apariencia", "Appearance"),
+        "lbl.quality" => ("Calidad", "Quality"),
+        "lbl.accent" => ("Color de acento", "Accent color"),
+        "chip.issues" => ("⚠ {n} aviso(s)", "⚠ {n} issue(s)"),
+        "tt.chip" => ("Hay algo que revisar. Click para ver el diagnostico.", "Something needs a look. Click to open diagnostics."),
+        "st.ready" => ("Listo", "Ready"),
+        "st.preview_active" => ("Vista previa activa", "Preview active"),
+        "st.preview_starting" => ("Iniciando vista previa...", "Starting preview..."),
+        "st.start_preview_first" => ("Inicia la vista previa primero", "Start the preview first"),
+        "st.capturing" => ("Capturando...", "Capturing..."),
+        "st.recording_to" => ("Grabando → {name}", "Recording → {name}"),
+        "st.recording_saving" => ("Deteniendo grabacion (finalizando archivo)...", "Stopping recording (finalizing file)..."),
+        "st.recording_saved" => ("Grabacion guardada · {msg}", "Recording saved · {msg}"),
+        "toast.shot_file" => ("📷 ¡Capturado! · {name}", "📷 Got it! · {name}"),
+        "toast.shot_clip" => ("📷 ¡Capturado! Listo para pegar", "📷 Got it! Ready to paste"),
+        "toast.rec_started" => ("⏺ Grabando · {name}", "⏺ Recording · {name}"),
+        "toast.rec_finalizing" => ("⏹ Finalizando grabacion...", "⏹ Finalizing recording..."),
+        "toast.rec_saved" => ("✓ Clip guardado · {msg}", "✓ Clip saved · {msg}"),
+        "toast.rec_no_file" => ("⚠ Grabacion sin archivo", "⚠ Recording produced no file"),
+        _ => return key,
+    };
+    if en { en_s } else { es }
+}
+
+/// `{name}`-style placeholders, like Python's str.format.
+pub fn tf(lang: &str, key: &str, args: &[(&str, &str)]) -> String {
+    let mut s = t(lang, key).to_string();
+    for (k, v) in args {
+        s = s.replace(&format!("{{{k}}}"), v);
+    }
+    s
+}
+
+/// (title, body) help text for a config key.
+pub fn help(lang: &str, key: &str) -> Option<(&'static str, &'static str)> {
+    let en = lang == "en";
+    let (es, en_h) = match key {
+        "resolution" => (("Resolucion de captura", "Tamano de imagen que captura ffmpeg. Debe ser un modo SOPORTADO\npor tu capturadora.\n\n  1920x1080 — Switch en dock, mejor calidad\n  1280x720  — Switch portable, o si la capturadora no soporta\n              1080p al fps deseado\n  3840x2160 — solo capturadoras 4K\n\nSi la combinacion resolucion+fps no es soportada, ffplay falla\ncon 'Could not set video options'."), ("Capture resolution", "Image size ffmpeg captures. Must be a mode SUPPORTED by your\ncapture card.\n\n  1920x1080 — Switch docked, best quality\n  1280x720  — Switch handheld, or if the card doesn't support\n              1080p at the desired fps\n  3840x2160 — only 4K capture cards\n\nIf the resolution+fps combo isn't supported, ffplay fails with\n'Could not set video options'.")),
+        "framerate" => (("Cuadros por segundo (FPS)", "Velocidad de captura. Switch sale a 30 o 60 fps segun el juego.\n\n  60 — recomendado, movimiento fluido\n  30 — fallback si 60 no es soportado a esa resolucion"), ("Frames per second (FPS)", "Capture rate. Switch outputs at 30 or 60 fps depending on game.\n\n  60 — recommended, smooth motion\n  30 — fallback if 60 isn't supported at that resolution")),
+        "always_on_top" => (("Siempre visible (always on top)", "La ventana de vista previa se mantiene encima de las demas.\nUtil para jugar con la preview como overlay en una esquina."), ("Always on top", "Keeps the preview window above other windows.\nHandy when you want the preview as a corner overlay.")),
+        "volume" => (("Volumen de reproduccion", "Nivel del audio (0..100) durante la vista previa.\nSe aplica en vivo via la sesion de audio de Windows."), ("Playback volume", "Audio level (0..100) during preview.\nApplied live via the Windows audio session.")),
+        "audio_buffer_size_ms" => (("Buffer audio DirectShow (ms)", "Buffer interno que usa ffmpeg para leer el audio de la captura.\n\n    0 — default del driver\n   40 — minima latencia, arriesga dropouts\n   80 — balance bueno (recomendado)\n  120 — sin dropouts pero mas latencia\n  200 — solo si sigues con dropouts"), ("DirectShow audio buffer (ms)", "Internal buffer ffmpeg uses to read audio from the capture card.\n\n    0 — driver default\n   40 — lowest latency, may drop\n   80 — sweet spot (recommended)\n  120 — no dropouts but more latency\n  200 — only if you still get dropouts")),
+        "screenshot_dir" => (("Carpeta de capturas", "Donde se guardan los PNG.\nDefault: ~/Pictures/SwitchCaps"), ("Screenshots folder", "Where PNGs are saved.\nDefault: ~/Pictures/SwitchCaps")),
+        "video_dir" => (("Carpeta de grabaciones", "Donde se guardan los videos grabados.\nDefault: ~/Videos/SwitchCaps"), ("Recordings folder", "Where recorded videos are saved.\nDefault: ~/Videos/SwitchCaps")),
+        "video_codec" => (("Codec de video", "Como se comprime el video al grabar.\n\n  libx264    — H.264 software (CPU). Compatibilidad total.\n  libx265    — H.265 software. ~30% mas chico, ~2x CPU.\n  h264_nvenc — H.264 GPU NVIDIA. Casi 0% CPU.\n  hevc_nvenc — H.265 GPU NVIDIA. Mejor compresion.\n\nSi eliges nvenc y no tienes GPU NVIDIA, ffmpeg falla."), ("Video codec", "How the recording is compressed.\n\n  libx264    — H.264 software (CPU). Maximum compatibility.\n  libx265    — H.265 software. ~30% smaller, ~2x CPU.\n  h264_nvenc — H.264 NVIDIA GPU. Near zero CPU.\n  hevc_nvenc — H.265 NVIDIA GPU. Better compression.\n\nIf you pick nvenc without an NVIDIA GPU, ffmpeg will fail.")),
+        "video_preset" => (("Preset de codificacion", "Trade-off velocidad vs tamano de archivo.\n\n  ultrafast — maxima velocidad, archivos grandes\n  veryfast  — balance bueno (recomendado)\n  fast      — mejor compresion, mas CPU\n  medium    — referencia x264"), ("Encoding preset", "Speed vs file-size trade-off.\n\n  ultrafast — fastest, big files\n  veryfast  — good balance (recommended)\n  fast      — better compression, more CPU\n  medium    — x264 reference")),
+        "video_crf" => (("CRF (Constant Rate Factor)", "Calidad visual; controla el tamano del archivo.\n\n   0  — sin perdida (~10x mas grande)\n  18  — visualmente sin perdida\n  20  — calidad excelente (recomendado)\n  23  — default x264\n  28+ — comprimido, perdida perceptible\n\nCada +6 = ~mitad del bitrate."), ("CRF (Constant Rate Factor)", "Visual quality; controls file size.\n\n   0  — lossless (~10x larger)\n  18  — visually lossless\n  20  — excellent (recommended)\n  23  — x264 default\n  28+ — compressed, perceptible loss\n\nEvery +6 ≈ half the bitrate.")),
+        "audio_codec" => (("Codec de audio", "  aac        — maxima compatibilidad (recomendado)\n  libopus    — mejor calidad/bitrate\n  libmp3lame — MP3 legacy\n\nSi tu contenedor es mp4, usa aac."), ("Audio codec", "  aac        — maximum compatibility (recommended)\n  libopus    — best quality/bitrate\n  libmp3lame — legacy MP3\n\nIf your container is mp4, use aac.")),
+        "audio_bitrate" => (("Bitrate de audio", "  128k — aceptable\n  192k — bueno (recomendado)\n  256k — excelente\n  320k — maximo"), ("Audio bitrate", "  128k — acceptable\n  192k — good (recommended)\n  256k — excellent\n  320k — maximum")),
+        "container" => (("Contenedor del archivo", "  mkv — maxima flexibilidad, soporta cualquier codec.\n         Resistente a crashes. Recomendado.\n  mp4 — maxima compatibilidad con players/redes sociales,\n         pero algunos codecs no son aceptados."), ("File container", "  mkv — maximum flexibility, any codec supported.\n         Crash-resistant. Recommended.\n  mp4 — maximum player/social-network compatibility,\n         but some codecs aren't accepted.")),
+        "screenshot_to_clipboard" => (("Captura → Portapapeles", "Copia la imagen al portapapeles ademas de guardar el PNG.\nAsi puedes pegarla con Ctrl+V en Discord, WhatsApp, etc."), ("Screenshot → Clipboard", "Copies the image to clipboard in addition to saving the PNG.\nPaste with Ctrl+V into Discord, WhatsApp, etc.")),
+        "screenshot_to_file" => (("Captura → Archivo PNG", "Guarda un PNG en la carpeta configurada.\nSi lo desactivas, las capturas solo van al portapapeles."), ("Screenshot → PNG file", "Saves a PNG in the configured folder.\nIf disabled, screenshots only go to the clipboard.")),
+        "update_check" => (("Buscar actualizaciones al iniciar", "Como maximo cada 12 horas, CCV consulta GitHub Releases para ver\nsi hay una version nueva. No se envia ningun dato tuyo.\nNunca se instala nada sin que hagas click en 'Instalar'."), ("Check for updates on startup", "At most every 12 hours, CCV asks GitHub Releases whether a new\nversion exists. None of your data is sent.\nNothing is installed until you click 'Install'.")),
+        _ => return None,
+    };
+    Some(if en { en_h } else { es })
+}

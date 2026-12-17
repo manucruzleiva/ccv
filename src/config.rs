@@ -183,8 +183,7 @@ mod tests {
     #[test]
     fn save_roundtrip() {
         let p = std::env::temp_dir().join(format!("ccv-cfg-{}.json", std::process::id()));
-        let mut c = Config::default();
-        c.audio_device = Some("Mic".into());
+        let c = Config { audio_device: Some("Mic".into()), ..Config::default() };
         c.save_to(&p).unwrap();
         assert_eq!(Config::load_from(&p), c);
         std::fs::remove_file(p).unwrap();

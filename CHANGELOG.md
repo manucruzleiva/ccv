@@ -7,7 +7,8 @@ The format is loosely based on [Keep a Changelog](https://keepachangelog.com/en/
 ## [Unreleased]
 
 ### Added
-- First stage of the Rust port of CCV (`src/`, built by the new **Rust** workflow): config, device discovery, the ffmpeg capture pipeline with recording that never restarts the preview, screenshots (file and clipboard), diagnostics and the command-line mode. It reads and writes the same `~/.ccv.json` as the Python app and doesn't ship in releases yet; the GUI and the updater come next.
+- First stage of the Rust port of CCV (`src/`, built by the new **Rust** workflow): config, device discovery, the ffmpeg capture pipeline with recording that never restarts the preview, screenshots (file and clipboard), diagnostics and the command-line mode. It reads and writes the same `~/.ccv.json` as the Python app and doesn't ship in releases yet; the updater and packaging come next.
+- Second stage of the Rust port: the window. Same layout as the Python app (action card with status pill, basics, advanced settings with diagnostics and one-click fixes, accent colors, light/dark theme, Spanish/English), ffplay embedded in the video area, live volume and mute through the Windows audio session, focus mode, fullscreen and the same keyboard and mouse shortcuts. Running `ccv` with no command opens it; the command-line mode stays available.
 
 ### Changed
 - The release workflow uses the Node 24 versions of the GitHub Actions it depends on (checkout v5, setup-python v6, upload-artifact v5, download-artifact v6), since GitHub has deprecated Node 20 runners for actions.
