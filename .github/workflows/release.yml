@@ -8,8 +8,11 @@ on:
   # installer or zip is caught before a tag is pushed.
   pull_request:
     paths:
-      - 'ccv.py'
-      - 'requirements.txt'
+      - 'src/**'
+      - 'Cargo.toml'
+      - 'Cargo.lock'
+      - 'build.rs'
+      - 'assets/**'
       - 'installer/**'
       - '.github/workflows/release.yml'
   # Manual run from the Actions tab (or the API). With publish=true on
@@ -19,6 +22,10 @@ on:
     inputs:
       publish:
         description: 'Tag main as v<APP_VERSION> and publish the release (off = build only)'
+        type: boolean
+        default: false
+      prerelease:
+        description: 'Publish as a pre-release (installed copies only update to the latest full release)'
         type: boolean
         default: false
 
@@ -35,13 +42,16 @@ jobs:
 
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
 
-      - name: Setup Python
-        uses: actions/setup-python@v5
+      - name: Cache cargo
+        uses: actions/cache@v4
         with:
-          python-version: '3.13'
-          cache: pip
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: release-cargo-${{ runner.os }}-${{ hashFiles('Cargo.lock') }}
 
       - name: Resolve release tag
         id: release
@@ -49,13 +59,14 @@ jobs:
         env:
           PUBLISH_INPUT: ${{ inputs.publish }}
         run: |
-          $ver = (python ccv.py --version).Trim()
-          if ($ver -notmatch '^\d+\.\d+\.\d+$') { Write-Error "Unexpected APP_VERSION '$ver'"; exit 1 }
+          # The package version in Cargo.toml is the app version (APP_VERSION).
+          $ver = (Select-String -Path Cargo.toml -Pattern '^version = "(.+)"' | Select-Object -First 1).Matches[0].Groups[1].Value
+          if ($ver -notmatch '^\d+\.\d+\.\d+$') { Write-Error "Unexpected version '$ver' in Cargo.toml"; exit 1 }
           $tag = "v$ver"
           $publish = 'false'
           if ($env:GITHUB_REF -like 'refs/tags/v*') {
             if ($tag -ne $env:GITHUB_REF_NAME) {
-              Write-Error "Tag $($env:GITHUB_REF_NAME) does not match APP_VERSION $ver in ccv.py"
+              Write-Error "Tag $($env:GITHUB_REF_NAME) does not match version $ver in Cargo.toml"
               exit 1
             }
             $publish = 'true'
@@ -65,7 +76,7 @@ jobs:
               exit 1
             }
             if (git ls-remote --tags origin "refs/tags/$tag") {
-              Write-Error "$tag already exists: bump APP_VERSION before publishing again"
+              Write-Error "$tag already exists: bump the version in Cargo.toml before publishing again"
               exit 1
             }
             $publish = 'true'
@@ -73,12 +84,6 @@ jobs:
           Write-Output "tag=$tag publish=$publish"
           "tag=$tag" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
           "publish=$publish" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
-
-      - name: Install Python dependencies
-        run: |
-          python -m pip install --upgrade pip
-          pip install -r requirements.txt
-          pip install "pyinstaller>=6.11,<7"
 
       - name: Download ffmpeg / ffplay / ffprobe (BtbN GPL build)
         shell: pwsh
@@ -96,26 +101,33 @@ jobs:
           Get-ChildItem bin\ | Format-Table Name, Length
           & bin\ffmpeg.exe -hide_banner -version | Select-Object -First 1
 
-      - name: Build ccv.exe (single-file portable)
-        run: python ccv.py build
+      - name: Build ccv/ folder (exe + bin/, used by the zip and the installer)
+        shell: pwsh
+        run: |
+          cargo build --locked --release
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          New-Item -ItemType Directory -Force -Path ccv\bin | Out-Null
+          Copy-Item target\release\ccv.exe ccv\ccv.exe
+          Copy-Item bin\ffmpeg.exe, bin\ffplay.exe ccv\bin\
 
-      - name: Build ccv/ folder (onedir, used by the zip and the installer)
-        run: python ccv.py build --onedir
+      - name: Build ccv.exe (single file, ffmpeg packed inside)
+        shell: pwsh
+        run: |
+          cargo build --locked --release --features bundled-ffmpeg
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          Copy-Item target\release\ccv.exe ccv.exe
 
       - name: Verify build output
         shell: pwsh
         run: |
-          foreach ($p in @('ccv.exe', 'ccv\ccv.exe', 'ccv\_internal')) {
+          foreach ($p in @('ccv.exe', 'ccv\ccv.exe', 'ccv\bin\ffmpeg.exe', 'ccv\bin\ffplay.exe')) {
             if (-not (Test-Path $p)) { Write-Error "$p was not produced"; exit 1 }
           }
           $sizeMB = [math]::Round((Get-Item ccv.exe).Length / 1MB, 1)
-          Write-Output "ccv.exe size: $sizeMB MB"
+          $appMB = [math]::Round((Get-Item ccv\ccv.exe).Length / 1MB, 1)
+          Write-Output "ccv.exe (single file): $sizeMB MB, ccv\ccv.exe (app only): $appMB MB"
           if ($sizeMB -lt 50) {
             Write-Error "ccv.exe is suspiciously small ($sizeMB MB) — bundled ffmpeg likely missing"
-            exit 1
-          }
-          if (-not (Get-ChildItem ccv\_internal -Recurse -Filter ffplay.exe)) {
-            Write-Error 'ffplay.exe missing from the onedir build'
             exit 1
           }
 
@@ -132,7 +144,7 @@ jobs:
       - name: Package portable zip, installer and checksums
         shell: pwsh
         run: |
-          $ver = (python ccv.py --version).Trim()
+          $ver = '${{ steps.release.outputs.tag }}'.TrimStart('v')
           New-Item -ItemType Directory -Force -Path dist | Out-Null
 
           # Portable zip: the onedir folder + the marker that keeps the
@@ -161,7 +173,7 @@ jobs:
           Get-ChildItem dist | Format-Table Name, @{n='MB'; e={[math]::Round($_.Length / 1MB, 1)}}
 
       - name: Upload build artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v5
         with:
           name: ccv-dist
           path: dist/*
@@ -175,10 +187,10 @@ jobs:
 
     steps:
       - name: Checkout (for CHANGELOG)
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
 
       - name: Download build artifact
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v6
         with:
           name: ccv-dist
           path: dist
@@ -212,11 +224,12 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TAG: ${{ needs.build.outputs.tag }}
+          PRERELEASE: ${{ inputs.prerelease && '--prerelease' || '' }}
         run: |
           # --target creates the tag on this commit when the run came from
           # workflow_dispatch; on a tag push the tag already exists there.
           gh release create "$TAG" dist/* \
             --target "$GITHUB_SHA" \
             --repo "${{ github.repository }}" \
-            --title "CCV $tag" \
-            --notes-file release-notes.md
+            --title "CCV $TAG" \
+            --notes-file release-notes.md $PRERELEASE

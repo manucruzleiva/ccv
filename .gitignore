@@ -1,25 +1,9 @@
-# --- Python ---
-__pycache__/
-*.pyc
-*.pyo
-*.pyd
-.Python
-*.egg-info/
-.venv/
-venv/
-env/
-
-# --- PyInstaller build artifacts ---
-_pyinstaller/
-build/
-dist/
-*.spec
+# --- Rust ---
+target/
 
 # --- App build outputs ---
 ccv.exe
 ccv/
-switch.exe
-switch/
 
 # --- Bundled binaries (heavy: distribuir aparte / via release) ---
 bin/

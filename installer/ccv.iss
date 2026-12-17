@@ -1,9 +1,9 @@
 ; Inno Setup script for CCV (Capture Card Viewer).
 ;
-; Built by CI (.github/workflows/release.yml) from the PyInstaller --onedir
-; output. Local build, from the repo root, after `python ccv.py build --onedir`:
+; Built by CI (.github/workflows/release.yml) from the ccv\ folder it stages
+; (ccv.exe + bin\ffmpeg.exe + bin\ffplay.exe). Local build, from the repo root:
 ;
-;   iscc /DAppVersion=0.8.0 installer\ccv.iss
+;   iscc /DAppVersion=1.0.0 installer\ccv.iss
 ;
 ; Per-user install (no admin / UAC): lands in %LOCALAPPDATA%\Programs\CCV.
 ; That is what lets the in-app updater run this setup silently over an
@@ -57,7 +57,7 @@ Name: "english"; MessagesFile: "compiler:Default.isl"
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"
 
 [InstallDelete]
-; Drop the previous version's runtime so stale DLLs never linger after an upgrade.
+; Drop the Python-era runtime (<= 0.8.x) so stale DLLs never linger after an upgrade.
 Type: filesandordirs; Name: "{app}\_internal"
 
 [Files]

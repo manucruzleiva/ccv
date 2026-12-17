@@ -1,0 +1,65 @@
+name: Rust
+
+# Builds and tests the Rust port of CCV (src/, Cargo.toml) on Windows.
+# The Python app keeps shipping through release.yml until the port is done.
+on:
+  pull_request:
+    paths:
+      - 'src/**'
+      - 'Cargo.toml'
+      - 'Cargo.lock'
+      - '.github/workflows/rust.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'src/**'
+      - 'Cargo.toml'
+      - 'Cargo.lock'
+      - '.github/workflows/rust.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Cache cargo
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: cargo-${{ runner.os }}-${{ hashFiles('Cargo.lock') }}
+
+      - name: Clippy
+        run: cargo clippy --locked -- -D warnings
+
+      - name: Test
+        run: cargo test --locked
+
+      - name: Build release exe
+        run: cargo build --locked --release
+
+      - name: Smoke test
+        shell: pwsh
+        run: |
+          # Release builds are GUI-subsystem exes: PowerShell doesn't wait for
+          # them on a plain call, so wait explicitly and read stdout from a file.
+          Start-Process target\release\ccv.exe -ArgumentList '--version' -Wait -NoNewWindow -RedirectStandardOutput version.txt
+          $v = (Get-Content version.txt -Raw).Trim()
+          Write-Output "ccv --version: $v"
+          if ($v -notmatch '^\d+\.\d+\.\d+$') { Write-Error "unexpected version '$v'"; exit 1 }
+          Write-Output "size: $([math]::Round((Get-Item target\release\ccv.exe).Length / 1KB)) KB"
+
+      - name: Upload exe
+        uses: actions/upload-artifact@v5
+        with:
+          name: ccv-rust
+          path: target/release/ccv.exe
+          retention-days: 14

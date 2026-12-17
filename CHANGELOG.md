@@ -4,6 +4,23 @@ All notable changes to **CCV — Capture Card Viewer** are documented here.
 
 The format is loosely based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.0.0] — 2026-12-17
+
+CCV is now written in Rust. It looks and works the same, keeps your settings (`~/.ccv.json` or the portable `ccv.json`), and installed, portable and single-file copies update to it from the app as usual.
+
+### Changed
+- Rewritten from Python/Tkinter to Rust with an egui window. The app itself shrinks from a bundled Python runtime to a single small `ccv.exe` next to ffmpeg, so it starts faster and uses less memory; the single-file `ccv.exe` unpacks its ffmpeg once to `%LOCALAPPDATA%\ccv` and opens instantly after that. Its packed ffmpeg is compressed, so the download is smaller.
+- The volume slider now matches what you hear: the embedded preview plays at full level and the slider sets its Windows mixer level, instead of multiplying both and sounding quieter than the percentage shown.
+- Stopping a recording finalizes the file in the background, so the window never freezes while the clip is saved.
+- Logs and the rolling preview frame live in `%TEMP%\ccv` instead of the install folder.
+- GPU detection uses `Get-CimInstance` because `wmic` is missing from current Windows 11 installs, so NVENC advice works there again.
+- Command line: running `ccv` with no command opens the window; `console`, `preview`, `screenshot`, `record`, `setup`, `settings`, `devices`, `diagnose`, `shortcut` and `--version` print to the terminal they were started from. `install` and `build` are gone (there is no Python to set up any more).
+- Release workflow: builds with cargo instead of PyInstaller, and uses the Node 24 versions of the GitHub Actions it depends on.
+
+### Removed
+- Reordering sidebar sections with the ↑/↓ arrows. Sections still collapse and remember it.
+- The Python sources (`ccv.py`, `requirements.txt`).
+
 ## [0.8.0] — 2026-10-21
 
 ### Added
@@ -158,6 +175,7 @@ The format is loosely based on [Keep a Changelog](https://keepachangelog.com/en/
 - ffmpeg auto-installer and Desktop shortcut.
 - CLI subcommands: `preview`, `screenshot`, `record`, `install`, `build`, `devices`.
 
+[1.0.0]: https://github.com/manucruzleiva/ccv/releases/tag/v1.0.0
 [0.8.0]: https://github.com/manucruzleiva/ccv/releases/tag/v0.8.0
 [0.7.1]: https://github.com/manucruzleiva/ccv/releases/tag/v0.7.1
 [0.7.0]: https://github.com/manucruzleiva/ccv/releases/tag/v0.7.0
